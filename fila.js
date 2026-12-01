@@ -30,31 +30,35 @@ export function esperaDesde(db, q) {
   return Math.max(ultimo, q.waitSince || 0) || q.addedAt;
 }
 
-// Ordem da fila:
-// 1) a primeira pessoa de cada mesa que ainda não cantou vem primeiro;
-// 2) o restante: quem ainda não cantou vem antes de quem já cantou;
-//    dentro de cada grupo, quem está esperando há mais tempo vem primeiro;
-// 3) ausentes ficam no fim.
+// Ordem da fila (de cima para baixo):
+// 1) quem ainda não cantou vem antes de quem já cantou;
+// 2) dentro de cada grupo, quem está esperando há mais tempo vem primeiro;
+// 3) regra das mesas: dentro de cada grupo, a primeira pessoa de cada mesa vem antes
+//    da segunda, para que uma mesa grande não ocupe a frente toda;
+// 4) ausentes ficam no fim.
 // Quem canta é escolhido manualmente, no botão COMEÇAR de cada cartão.
 export function ordenarFila(db) {
-  const byEntry = (a, b) => a.addedAt - b.addedAt;
-  const mesasQueCantaram = new Set(db.performances.map(p => mesaDe(db, p.clientId)));
-  const presentes = db.queue.filter(q => !q.absent).sort(byEntry);
+  const presentes = db.queue.filter(q => !q.absent).sort((a, b) => a.addedAt - b.addedAt);
   const ausentes = db.queue.filter(q => q.absent).sort((a, b) => (a.absentAt || 0) - (b.absentAt || 0));
+  const jaCantou = q => songsSung(db, q.clientId) > 0 ? 1 : 0;
 
-  const novas = [];
-  const mesasVistas = new Set();
-  presentes.forEach(q => {
-    const m = mesaDe(db, q.clientId);
-    if (!mesasQueCantaram.has(m) && !mesasVistas.has(m)) { mesasVistas.add(m); novas.push(q); }
+  // Prioridade pura: não cantou primeiro, depois quem espera há mais tempo
+  const porPrioridade = [...presentes].sort((a, b) => jaCantou(a) - jaCantou(b) || esperaDesde(db, a) - esperaDesde(db, b));
+
+  // Quantas pessoas da mesma mesa (no mesmo grupo) já vieram antes dela nessa ordem
+  const vezesNaMesa = new Map();
+  const posicaoNaMesa = new Map();
+  porPrioridade.forEach(q => {
+    const chave = jaCantou(q) + '|' + mesaDe(db, q.clientId);
+    const n = vezesNaMesa.get(chave) || 0;
+    vezesNaMesa.set(chave, n + 1);
+    posicaoNaMesa.set(q, n);
   });
-  const resto = presentes.filter(q => !novas.includes(q));
-  resto.sort((a, b) => {
-    const cantouA = songsSung(db, a.clientId) > 0 ? 1 : 0;
-    const cantouB = songsSung(db, b.clientId) > 0 ? 1 : 0;
-    return cantouA - cantouB || esperaDesde(db, a) - esperaDesde(db, b);
-  });
-  return [...novas, ...resto, ...ausentes];
+
+  // Ordena por grupo e, dentro do grupo, primeiro as primeiras de cada mesa
+  // (a ordem de espera se mantém porque a ordenação é estável)
+  const ordem = [...porPrioridade].sort((a, b) => jaCantou(a) - jaCantou(b) || posicaoNaMesa.get(a) - posicaoNaMesa.get(b));
+  return [...ordem, ...ausentes];
 }
 
 // Ranking: maior nota primeiro; em empate, quem cantou antes fica na frente
