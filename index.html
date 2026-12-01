@@ -1188,7 +1188,9 @@ document.getElementById('btnAgrupar').onclick = () => {
 };
 // Há quanto tempo a pessoa espera
 function esperaTexto(it) {
-  const t = it.waitSince || it.addedAt;
+  // Conta desde o último canto da pessoa (ou desde que voltou de ausência / entrou na fila, o que for mais recente)
+  const ultimo = db.performances.reduce((m, p) => (p.clientId === it.clientId && (p.at || 0) > m ? p.at : m), 0);
+  const t = Math.max(ultimo, it.waitSince || 0) || it.addedAt;
   if (!t) return '';
   const min = Math.floor((Date.now() - t) / 60000);
   if (min < 1) return 'chegou agora';
