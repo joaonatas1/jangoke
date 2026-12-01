@@ -23,9 +23,17 @@ export function corDaMesa(mesa) {
   return CORES_MESA[h % CORES_MESA.length];
 }
 
+// Desde quando a pessoa está esperando: desde o último canto (ou desde que voltou
+// de uma ausência / entrou na fila, o que for mais recente). Usado na ordem e no aviso do cartão.
+export function esperaDesde(db, q) {
+  const ultimo = db.performances.reduce((m, p) => (p.clientId === q.clientId && (p.at || 0) > m ? p.at : m), 0);
+  return Math.max(ultimo, q.waitSince || 0) || q.addedAt;
+}
+
 // Ordem da fila:
 // 1) a primeira pessoa de cada mesa que ainda não cantou vem primeiro;
-// 2) o restante segue a ordem de chegada;
+// 2) o restante: quem ainda não cantou vem antes de quem já cantou;
+//    dentro de cada grupo, quem está esperando há mais tempo vem primeiro;
 // 3) ausentes ficam no fim.
 // Quem canta é escolhido manualmente, no botão COMEÇAR de cada cartão.
 export function ordenarFila(db) {
@@ -41,6 +49,11 @@ export function ordenarFila(db) {
     if (!mesasQueCantaram.has(m) && !mesasVistas.has(m)) { mesasVistas.add(m); novas.push(q); }
   });
   const resto = presentes.filter(q => !novas.includes(q));
+  resto.sort((a, b) => {
+    const cantouA = songsSung(db, a.clientId) > 0 ? 1 : 0;
+    const cantouB = songsSung(db, b.clientId) > 0 ? 1 : 0;
+    return cantouA - cantouB || esperaDesde(db, a) - esperaDesde(db, b);
+  });
   return [...novas, ...resto, ...ausentes];
 }
 
