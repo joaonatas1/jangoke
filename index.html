@@ -210,6 +210,7 @@
   #dock button.dock-start { background: #1e8f4e; color: #fff; }
   #dock button:disabled { opacity: 0.4; }
   #dock button.dock-sq { flex: 0 0 56px; width: 56px; min-width: 56px; height: 56px; min-height: 56px; padding: 0; font-size: 24px; }
+  #dock button.dock-cam { font-size: 32px; }
   #cameraBox { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px; }
   #cameraBox img { max-width: 100%; max-height: 80vh; border-radius: 8px; }
   #cameraBox button { padding: 12px 28px; font-size: 16px; border-radius: 8px; border: 0; background: #ffd33d; color: #111; font-weight: 700; }
@@ -1003,7 +1004,7 @@ function renderDock() {
     <button class="dock-sec" data-dock="fila">Fila</button>
     <button class="dock-sec" data-dock="cadastrar">Cadastrar</button>
     <button class="dock-sq" data-dock="ranking" aria-label="Ranking">🏆</button>
-    <button class="dock-sq" data-dock="camera" aria-label="Câmera">📷</button>`;
+    <button class="dock-sq dock-cam" data-dock="camera" aria-label="Câmera">📷</button>`;
 }
 // TRAVA: depois de COMEÇAR, NO PALCO ou SALVAR NOTA, os botões ficam travados por 1 segundo
 let travadoAte = 0;
