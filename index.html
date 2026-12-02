@@ -856,6 +856,11 @@ function marcarBotao(btn, codigo) {
 function confirmarEAdicionar(clientId, song, feito) {
   const nome = CATALOGO[song];
   const quem = clientName(clientId);
+  // Mesma pessoa não pode pedir a mesma música duas vezes na fila
+  if (db.queue.some(q => q.clientId === clientId && q.song === song)) {
+    askConfirm(`${quem} já tem a música ${nome ? '"' + nome + '" ' : ''}(${song}) na fila. Não é possível adicionar de novo.`, () => {}, 'Entendi');
+    return;
+  }
   const msg = nome
     ? `Adicionar "${nome}" (${song}) para ${quem}?`
     : `Adicionar o código ${song} para ${quem}? (O nome dessa música não aparece na lista.)`;
