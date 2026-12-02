@@ -210,6 +210,9 @@
   #dock button.dock-start { background: #1e8f4e; color: #fff; }
   #dock button:disabled { opacity: 0.4; }
   #dock button.dock-sq { flex: 0 0 56px; width: 56px; min-width: 56px; height: 56px; min-height: 56px; padding: 0; font-size: 24px; }
+  #cameraBox { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px; }
+  #cameraBox img { max-width: 100%; max-height: 80vh; border-radius: 8px; }
+  #cameraBox button { padding: 12px 28px; font-size: 16px; border-radius: 8px; border: 0; background: #ffd33d; color: #111; font-weight: 700; }
   /* Esconde o selo "Powered by Netlify" nas duas páginas */
   a[href*="netlify.com"], [class*="netlify" i], [id*="netlify" i], iframe[src*="netlify"] { display: none !important; }
   #nl-badge, .nl-badge, #nl-card, .nl-card, [id^="nl-"], [class^="nl-"] { display: none !important; }
@@ -344,6 +347,7 @@
   </div>
 
   <nav id="dock"></nav>
+  <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
   <button id="avisoVersao" class="hidden">🔄 Versão nova disponível. Toque para atualizar</button>
 
   <div id="confirmBox" class="overlay hidden">
@@ -969,7 +973,22 @@ function setView(rank) {
 }
 document.getElementById('btnBack').onclick = () => setView(false);
 
-// DOCK: atalhos na parte de baixo (ação da vez, fila, cadastrar, ranking)
+// CÂMERA: abre a câmera do celular para tirar uma foto. A foto não é guardada no sistema.
+document.getElementById('cameraInput').onchange = e => {
+  const input = e.target;
+  const f = input.files && input.files[0];
+  input.value = '';
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  let box = document.getElementById('cameraBox');
+  if (!box) { box = document.createElement('div'); box.id = 'cameraBox'; document.body.appendChild(box); }
+  box.innerHTML = '<img alt="Foto tirada"><button type="button">Fechar</button>';
+  box.querySelector('img').src = url;
+  box.classList.remove('hidden');
+  box.querySelector('button').onclick = () => { box.classList.add('hidden'); box.innerHTML = ''; URL.revokeObjectURL(url); };
+};
+
+// DOCK: atalhos na parte de baixo (ação da vez, fila, cadastrar, ranking, câmera)
 function renderDock() {
   const dock = document.getElementById('dock');
   const inRank = !document.getElementById('rankView').classList.contains('hidden');
@@ -983,7 +1002,8 @@ function renderDock() {
     <button class="${cls}" data-dock="stage" ${first ? '' : 'disabled'}>${label}</button>
     <button class="dock-sec" data-dock="fila">Fila</button>
     <button class="dock-sec" data-dock="cadastrar">Cadastrar</button>
-    <button class="dock-sq" data-dock="ranking" aria-label="Ranking">🏆</button>`;
+    <button class="dock-sq" data-dock="ranking" aria-label="Ranking">🏆</button>
+    <button class="dock-sq" data-dock="camera" aria-label="Câmera">📷</button>`;
 }
 // TRAVA: depois de COMEÇAR, NO PALCO ou SALVAR NOTA, os botões ficam travados por 1 segundo
 let travadoAte = 0;
@@ -1043,6 +1063,7 @@ document.getElementById('dock').onclick = e => {
   const act = b.dataset.dock;
   if (act === 'painel') { setView(false); return; }
   if (act === 'ranking') { setView(true); return; }
+  if (act === 'camera') { document.getElementById('cameraInput').click(); return; }
   if (act === 'fila') { setTab('fila'); document.getElementById('queueSearch').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (act === 'cadastrar') {
     setTab('cantor');
