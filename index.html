@@ -188,6 +188,9 @@
   .resumo { margin: -4px 0 10px; font-size: 15px; color: #9cc7ad; }
   .fila-ferramentas { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
   .fila-ferramentas input { flex: 1; }
+  .fila-mesa { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .fila-mesa input { flex: 1; }
+  .fila-mesa button { margin-top: 0; white-space: nowrap; }
   .fila-ferramentas button { margin-top: 0; white-space: nowrap; }
   button.mini.ligado { background: #1e8f4e; border-color: #1e8f4e; color: #fff; }
   .grupo-mesa { font-size: 16px; font-weight: 800; color: #fff; padding: 6px 0 6px 10px; border-left: 8px solid; border-radius: 4px; margin-top: 8px; }
@@ -323,6 +326,11 @@
       <input id="queueSearch" type="text" placeholder="Buscar na fila..." autocomplete="off">
       <button id="btnAgrupar" class="mini">Agrupar por mesa</button>
     </div>
+    <div class="fila-mesa">
+      <input id="mesaBusca" type="number" inputmode="numeric" placeholder="Número da mesa" min="0">
+      <button id="btnBuscarMesa" class="mini">Buscar mesa</button>
+    </div>
+    <div id="mesaResultado"></div>
     <div id="queue" class="stack"></div>
     </div>
 
@@ -1094,6 +1102,34 @@ document.getElementById('dock').onclick = e => {
 };
 
 
+
+// BUSCAR MESA: mostra quem da mesa está na fila e permite tirar a mesa toda de uma vez (pede PIN; pode desfazer)
+function buscarMesa() {
+  const n = document.getElementById('mesaBusca').value.trim();
+  const el = document.getElementById('mesaResultado');
+  if (!n) { el.innerHTML = ''; return; }
+  const naFila = db.queue.filter(q => mesaOf(q.clientId) === n);
+  if (!naFila.length) { el.innerHTML = `<p class="small">Mesa ${esc(n)}: ninguém na fila.</p>`; return; }
+  const nomes = [...new Set(naFila.map(q => clientName(q.clientId)))].join(', ');
+  const qtd = naFila.length === 1 ? '1 música' : naFila.length + ' músicas';
+  el.innerHTML = `<div class="card"><p><b>Mesa ${esc(n)}</b>: ${qtd} na fila (${esc(nomes)})</p>
+    <button id="btnTirarMesa" class="mini" style="color:#ff6b6b">Tirar a mesa toda da fila</button></div>`;
+  document.getElementById('btnTirarMesa').onclick = () => askPin(() => tirarMesa(n));
+}
+function tirarMesa(n) {
+  const ids = new Set(db.queue.filter(q => mesaOf(q.clientId) === n).map(q => q.id));
+  if (!ids.size) return;
+  snapshot('saída da mesa ' + n);
+  db.queue = db.queue.filter(q => !ids.has(q.id));
+  if (stage && ids.has(stage.id)) stage = null;
+  openMenuId = null;
+  save();
+  render();
+  buscarMesa();
+  showToast('Mesa ' + n + ' tirada da fila');
+}
+document.getElementById('btnBuscarMesa').onclick = buscarMesa;
+document.getElementById('mesaBusca').onkeydown = e => { if (e.key === 'Enter') buscarMesa(); };
 
 document.getElementById('queue').onclick = e => {
   const del = e.target.closest('[data-delq]');
