@@ -381,7 +381,7 @@
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getFirestore, doc, getDoc, setDoc, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { mesaDe, ordenarFila, corDaMesa, faixaMusicas, esperaDesde } from './fila.js';
+import { mesaDe, ordenarFila, corDaMesa, faixaMusicas, esperaDesde, MESAS_ATIVAS } from './fila.js';
 import { CATALOGO } from './catalogo.js';
 
 const PIN = '523';
@@ -599,9 +599,10 @@ function mesaOf(clientId) { return mesaDe(db, clientId); }
 // Mesa: cor da faixa lateral do cartão e texto discreto
 function mesaCor(clientId) {
   const m = mesaOf(clientId);
-  return m === 'sem-mesa' ? '#2a3a31' : corDaMesa(m);
+  return (!MESAS_ATIVAS || m === 'sem-mesa') ? '#2a3a31' : corDaMesa(m);
 }
 function mesaTexto(clientId) {
+  if (!MESAS_ATIVAS) return '';
   const m = mesaOf(clientId);
   return m === 'sem-mesa' ? 'Sem mesa' : 'Mesa ' + esc(m);
 }
@@ -696,6 +697,7 @@ document.getElementById('editCancel').onclick = () => {
 // ALTERAR MESA (popup)
 let mesaTargetId = null;
 function openMesaBox(clientId) {
+  if (!MESAS_ATIVAS) return;
   const c = db.clients.find(x => x.id === clientId);
   if (!c) return;
   closeNomeBox();
@@ -770,10 +772,10 @@ document.getElementById('btnAlterarMesa').onclick = () => {
 document.getElementById('btnAddClient').onclick = () => {
   const first = document.getElementById('firstName').value.trim();
   const last = document.getElementById('lastName').value.trim();
-  const mesaVal = parseInt(document.getElementById('mesa').value, 10);
+  const mesaVal = MESAS_ATIVAS ? parseInt(document.getElementById('mesa').value, 10) : null;
   const err = document.getElementById('clientErr');
   if (!first || !last) { err.textContent = 'Preencha nome e sobrenome'; return; }
-  if (!mesaVal || mesaVal < 1) { err.textContent = 'Informe o número da mesa'; return; }
+  if (MESAS_ATIVAS && (!mesaVal || mesaVal < 1)) { err.textContent = 'Informe o número da mesa'; return; }
   const name = first + ' ' + last;
   const same = db.clients.find(c => c.name.toLowerCase() === name.toLowerCase());
   if (same) {
@@ -923,7 +925,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   const id = e.target.id || '';
   if (id === 'firstName') { document.getElementById('lastName').focus(); return; }
-  if (id === 'lastName') { document.getElementById('mesa').focus(); return; }
+  if (id === 'lastName') { if (MESAS_ATIVAS) document.getElementById('mesa').focus(); else document.getElementById('btnAddClient').click(); return; }
   if (id === 'mesa') { document.getElementById('btnAddClient').click(); return; }
   if (id === 'stageScore') { const b = document.querySelector('[data-save]'); if (b) b.click(); return; }
   if (id === 'pendingSong') { document.getElementById('btnPendingAdd').click(); return; }
@@ -1130,6 +1132,13 @@ function tirarMesa(n) {
 }
 document.getElementById('btnBuscarMesa').onclick = buscarMesa;
 document.getElementById('mesaBusca').onkeydown = e => { if (e.key === 'Enter') buscarMesa(); };
+// SISTEMA DE MESAS desligado: esconde os campos de mesa (os dados das mesas continuam guardados)
+if (!MESAS_ATIVAS) {
+  document.getElementById('mesa').classList.add('hidden');
+  document.getElementById('btnAgrupar').classList.add('hidden');
+  document.querySelector('.fila-mesa').classList.add('hidden');
+  document.getElementById('mesaResultado').classList.add('hidden');
+}
 
 document.getElementById('queue').onclick = e => {
   const del = e.target.closest('[data-delq]');
@@ -1243,7 +1252,7 @@ function persistStage() {
   } catch (e) { /* sem armazenamento: segue normal */ }
 }
 
-let agruparMesa = localStorage.getItem('karaoke-agrupar') === '1';
+let agruparMesa = MESAS_ATIVAS && localStorage.getItem('karaoke-agrupar') === '1';
 document.getElementById('btnAgrupar').onclick = () => {
   agruparMesa = !agruparMesa;
   localStorage.setItem('karaoke-agrupar', agruparMesa ? '1' : '0');
@@ -1264,7 +1273,8 @@ function renderResumo() {
   const cantaram = new Set(db.performances.map(p => p.clientId)).size;
   const mesas = new Set(db.queue.map(q => mesaOf(q.clientId)).filter(m => m !== 'sem-mesa')).size;
   document.getElementById('resumoNoite').textContent =
-    `${naFila} na fila · ${cantaram} já ${cantaram === 1 ? 'cantou' : 'cantaram'} · ${mesas} ${mesas === 1 ? 'mesa' : 'mesas'} na fila`;
+    `${naFila} na fila · ${cantaram} já ${cantaram === 1 ? 'cantou' : 'cantaram'}` +
+    (MESAS_ATIVAS ? ` · ${mesas} ${mesas === 1 ? 'mesa' : 'mesas'} na fila` : '');
 }
 function cardFila(it, proximo) {
   const isFirst = proximo && it.id === proximo.id;
@@ -1296,7 +1306,7 @@ function cardFila(it, proximo) {
       ${noPalco ? '<div class="selo selo-palco">No palco</div>' : (isFirst ? '<div class="selo selo-proximo">Próximo a cantar</div>' : '')}
       <div class="linha-topo"><div class="fc-nome">${esc(clientName(it.clientId))}</div><span class="queue-code">${esc(it.song)}</span></div>
       ${nomeMusicaHtml(it.song)}
-      <div class="info-linha">${mesaTexto(it.clientId)} · ${cantouTexto(it.clientId)}${it.absent ? ' · <b>ausente</b>' : ''}${espera}</div>
+      <div class="info-linha">${MESAS_ATIVAS ? mesaTexto(it.clientId) + ' · ' : ''}${cantouTexto(it.clientId)}${it.absent ? ' · <b>ausente</b>' : ''}${espera}</div>
       ${stageHtml}
       ${addHtml}
       <div class="card-foot">
@@ -1441,14 +1451,14 @@ function renderClients() {
     const isOpen = openClientId === c.id;
     return `
     <div class="card marca-mesa ${isOpen ? 'open' : ''}" style="border-left-color:${mesaCor(c.id)}">
-      <div class="client-name" data-open="${c.id}"><div class="fc-nome">${esc(c.name)}</div><div class="info-linha">${mesaTexto(c.id)}${contagem[c.name.trim().toLowerCase()] > 1 ? ' · <b>nome repetido</b>' : ''}</div></div>
+      <div class="client-name" data-open="${c.id}"><div class="fc-nome">${esc(c.name)}</div><div class="info-linha">${mesaTexto(c.id)}${mesaTexto(c.id) && contagem[c.name.trim().toLowerCase()] > 1 ? ' · ' : ''}${contagem[c.name.trim().toLowerCase()] > 1 ? '<b>nome repetido</b>' : ''}</div></div>
       ${isOpen ? `<div class="add-row">
         <input id="song-${c.id}" inputmode="numeric" placeholder="Código" autocomplete="off">
         <button data-add="${c.id}">Adicionar à fila</button>
       </div>
       <div id="songname-${c.id}" class="song-nome"></div>
       <details class="mais"><summary>Mais opções</summary>
-        <button class="mini" data-editc="${c.id}">Alterar mesa</button> <button class="mini" data-editn="${c.id}">Alterar nome</button> <button class="mini" data-delc="${c.id}" style="color:#ff6b6b">Remover cadastrado</button>
+        ${MESAS_ATIVAS ? `<button class="mini" data-editc="${c.id}">Alterar mesa</button> ` : ''}<button class="mini" data-editn="${c.id}">Alterar nome</button> <button class="mini" data-delc="${c.id}" style="color:#ff6b6b">Remover cadastrado</button>
       </details>` : ''}
     </div>`;
   }).join('');

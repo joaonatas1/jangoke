@@ -1,4 +1,7 @@
 // Regras da fila e do ranking. Usado pelo site principal (index.html) e pela página de visualização (ver.html).
+// Sistema de mesas: false = desligado (sem número de mesa na tela, sem regra das mesas na ordem).
+// Os dados das mesas continuam guardados; para voltar, troque para true.
+export const MESAS_ATIVAS = false;
 export const TEMPO_ESPERA_MS = 30 * 60 * 1000;
 export const TOLERANCIA_MUSICAS = 1;
 
@@ -52,7 +55,7 @@ export function ordenarFila(db) {
     const chave = jaCantou(q) + '|' + mesaDe(db, q.clientId);
     const n = vezesNaMesa.get(chave) || 0;
     vezesNaMesa.set(chave, n + 1);
-    posicaoNaMesa.set(q, n);
+    posicaoNaMesa.set(q, MESAS_ATIVAS ? n : 0);
   });
 
   // Ordena por grupo e, dentro do grupo, primeiro as primeiras de cada mesa
