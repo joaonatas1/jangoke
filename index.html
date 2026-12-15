@@ -349,6 +349,17 @@
       <div class="stack" style="margin-top:12px">
       <h2>Tela</h2>
       <button class="mini" id="btnDividir">Tela dividida</button>
+      <h2>Músicas por pessoa</h2>
+      <div class="stack"><label for="limiteMusicas">Cada pessoa pode escolher até:</label>
+        <select id="limiteMusicas">
+          <option value="0">sem limite</option>
+          <option value="1">1 música</option>
+          <option value="2">2 músicas</option>
+          <option value="3">3 músicas</option>
+          <option value="4">4 músicas</option>
+          <option value="5">5 músicas</option>
+        </select>
+      </div>
       <h2>Zerar dados</h2>
       <button class="perigo" id="btnReset">Apagar fila, cadastrados e ranking</button>
       <h2 id="importToggle" style="cursor:pointer; user-select:none">Importar lista <span id="importArrow">▼</span></h2>
@@ -875,10 +886,28 @@ function marcarBotao(btn, codigo) {
   const c = String(codigo || '').replace(/\D/g, '');
   btn.classList.toggle('sem-lista', !!c && !CATALOGO[c]);
 }
+// LIMITE DE MÚSICAS POR PESSOA (Ranking > Opções). 0 = sem limite.
+// Conta as músicas já cantadas + as que estão na fila.
+let limiteMusicas = parseInt(localStorage.getItem('karaoke-limite') || '0', 10) || 0;
+function quantasEscolheu(clientId) {
+  return db.performances.filter(p => p.clientId === clientId).length + db.queue.filter(q => q.clientId === clientId).length;
+}
+const selLimite = document.getElementById('limiteMusicas');
+selLimite.value = String(limiteMusicas);
+selLimite.onchange = () => {
+  limiteMusicas = parseInt(selLimite.value, 10) || 0;
+  localStorage.setItem('karaoke-limite', String(limiteMusicas));
+  showToast(limiteMusicas ? 'Limite: ' + limiteMusicas + ' música(s) por pessoa' : 'Sem limite de músicas');
+};
+
 // Antes de adicionar: confirma música e pessoa; avisa se o código não existe ou se já está na fila
 function confirmarEAdicionar(clientId, song, feito) {
   const nome = CATALOGO[song];
   const quem = clientName(clientId);
+  if (limiteMusicas > 0 && quantasEscolheu(clientId) >= limiteMusicas) {
+    askConfirm(`${quem} já escolheu ${quantasEscolheu(clientId)} de ${limiteMusicas} música(s) permitidas. Não é possível adicionar mais.`, () => {}, 'Entendi');
+    return;
+  }
   // Mesma pessoa não pode pedir a mesma música duas vezes na fila
   if (db.queue.some(q => q.clientId === clientId && q.song === song)) {
     askConfirm(`${quem} já tem a música ${nome ? '"' + nome + '" ' : ''}(${song}) na fila. Não é possível adicionar de novo.`, () => {}, 'Entendi');
